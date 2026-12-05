@@ -97,7 +97,7 @@ export function FollowedBooks({
             key={learner.id}
             title={learner.name}
             detail={learner.promotion}
-            status={learner.visit ? "Information" : "En attente"}
+            status={learner.visit ? "Visite à venir" : "À jour"}
             action="Ouvrir le carnet"
             onClick={() => open(learner)}
           />
@@ -113,10 +113,12 @@ export function FollowedBooks({
 }
 
 export function TutorForms({
+  report,
   evaluation,
   open,
   book,
 }: {
+  report?: React.ReactNode;
   evaluation?: Evaluation;
   open: () => void;
   book: () => void;
@@ -124,8 +126,8 @@ export function TutorForms({
   return (
     <div className="space-y-5">
       <Heading
-        title="Formulaires à compléter"
-        description="Carnets suivis · Contributions attribuées à votre rôle de tuteur entreprise."
+        title="Formulaires"
+        description="Les contributions attendues de vous, par carnet suivi : rapports à viser et évaluations à compléter."
       />
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
@@ -134,6 +136,7 @@ export function TutorForms({
             Voir le carnet
           </Button>
         </div>
+        {report}
         <TaskRow
           title="Évaluation des compétences · Bloc 2"
           detail="Période 2 · Échéance le 12/12/2026"
@@ -169,7 +172,7 @@ export function TutorEvaluation({
   return (
     <div className="space-y-5">
       <button type="button" onClick={back} className="text-[14px] font-bold text-[#5e8370]">
-        ‹ Formulaires à compléter
+        ‹ Formulaires
       </button>
       <Heading
         title="Évaluation · Bloc 2"
@@ -481,7 +484,7 @@ export function Monitoring({
                   ? `12/12/2026 · Visite en entreprise · ${visitSaved ? "Compte rendu enregistré" : "Échéance à venir"}`
                   : "Aucune échéance de visite à venir"
               }
-              status={learner.visit && !visitSaved ? "À compléter" : "Information"}
+              status={learner.visit && !visitSaved ? "À compléter" : "À jour"}
               action="Ouvrir le carnet"
               onClick={() => openBook(learner)}
             />
@@ -598,7 +601,7 @@ export function Monitoring({
                     key={item.id}
                     title={learner.name}
                     detail={`Du ${dateLabel(item.from)} au ${dateLabel(item.to)}`}
-                    status="Information"
+                    status="Enregistrée"
                     action="Voir le carnet"
                     onClick={() => openBook(learner)}
                   />
@@ -646,9 +649,11 @@ const emptySetup: PromotionSetup = {
 export function Admin({
   items,
   save,
+  onPlan,
 }: {
   items: PromotionSetup[];
   save: (item: PromotionSetup) => void;
+  onPlan: () => void;
 }) {
   const [step, setStep] = useState<"centres" | "formation" | "promotion" | "confirm" | "planning">(
     "centres",
@@ -694,7 +699,7 @@ export function Admin({
             <TaskRow
               title="Master Informatique CIM"
               detail="Conception Infographique et Multimédia"
-              status="Information"
+              status="Active"
               action="Ouvrir la formation"
               onClick={() => {
                 setSaved("");
@@ -733,7 +738,7 @@ export function Admin({
                 key={item.id}
                 title={item.name}
                 detail={`${item.level} · ${item.groups} · ${item.questionnaires.length} questionnaire(s)`}
-                status="Information"
+                status="Configurée"
                 action="Configurer"
                 onClick={() => {
                   setSaved("");
@@ -932,7 +937,9 @@ export function Admin({
               </div>
             ))}
           </Card>
-          <Button variant="secondary">Planifier un questionnaire</Button>
+          <Button variant="secondary" onClick={onPlan}>
+            Planifier un questionnaire
+          </Button>
         </>
       )}
     </div>

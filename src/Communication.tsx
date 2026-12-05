@@ -11,7 +11,7 @@ import {
   recipientRoles,
   roleLabels,
 } from "./caliel";
-import { Button, Card, field, Heading, InlineError, Notice, TaskRow } from "./ui";
+import { Button, Card, field, Heading, InlineError, Notice, outOfScope, TaskRow } from "./ui";
 
 type Draft = Omit<Publication, "id" | "progress">;
 const blank: Draft = {
@@ -52,7 +52,7 @@ export function RecipientRows({
                 ? "À viser"
                 : item.acceptance.includes(role) && !item.progress[role]?.acceptance
                   ? "À compléter"
-                  : "Information"
+                  : "À lire"
           }
           action={publicationAction(item, role)}
           onClick={() => open(item.id)}
@@ -190,22 +190,12 @@ export function SchoolCommunication({
   }
   return (
     <div className="space-y-5">
-      <Heading
-        title="Communication"
-        description="Diffusez des informations ciblées et suivez les réponses attendues."
-      />
-      <nav aria-label="Navigation de la communication" className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <Heading
+          title="Communication"
+          description="Diffusez des informations ciblées et suivez les réponses attendues."
+        />
         <Button
-          variant={step === "history" || step === "tracking" ? "primary" : "quiet"}
-          onClick={() => setStep("history")}
-        >
-          Historique des publications
-        </Button>
-        <Button variant="quiet" onClick={openInbox}>
-          Informations reçues
-        </Button>
-        <Button
-          variant={step === "write" || step === "verify" ? "primary" : "secondary"}
           onClick={() => {
             if (step !== "write" && step !== "verify") {
               setDraft(blank);
@@ -217,7 +207,28 @@ export function SchoolCommunication({
         >
           + Nouvelle information
         </Button>
-        <Button variant="quiet">Messagerie privée</Button>
+      </div>
+      <nav
+        aria-label="Navigation de la communication"
+        className="flex gap-6 overflow-x-auto border-b border-[#dde2e6] text-[14px] text-[#5f6b76]"
+      >
+        {(
+          [
+            ["Historique des publications", step === "history" || step === "tracking", () => setStep("history")],
+            ["Informations reçues", false, openInbox],
+            ["Messagerie privée", false, undefined],
+          ] as const
+        ).map(([label, current, action]) => (
+          <button
+            type="button"
+            key={label}
+            aria-current={current ? "page" : undefined}
+            onClick={action ?? outOfScope}
+            className={`whitespace-nowrap pb-3 ${current ? "border-b-[3px] border-[#5e8370] font-bold text-[#3f5a4c]" : ""}`}
+          >
+            {label}
+          </button>
+        ))}
       </nav>
       {step === "history" && (
         <>
@@ -234,7 +245,7 @@ export function SchoolCommunication({
                 key={item.id}
                 title={item.title}
                 detail={`${item.audience.map((role) => roleLabels[role]).join(", ")} · Effet le ${dateLabel(item.date)}`}
-                status="Information"
+                status="Publiée"
                 action="Suivre les réponses"
                 onClick={() => {
                   setSelected(item.id);

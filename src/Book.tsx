@@ -82,6 +82,8 @@ export default function Book({
   onReport,
   onFormDetail,
   submitted,
+  reportNote,
+  onTutorReport,
   reportSnapshot,
   photos,
   learnerValidationStatus,
@@ -102,6 +104,8 @@ export default function Book({
   onReport: () => void;
   onFormDetail: (item: "past" | "balance") => void;
   submitted: boolean;
+  reportNote?: string;
+  onTutorReport?: () => void;
   reportSnapshot: string;
   photos: ProfilePhotos;
   learnerValidationStatus: ValidationStatus;
@@ -297,7 +301,7 @@ export default function Book({
             Informatique – Conception Infographique et Multimédia · {learner.promotion}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <StatusBadge children="Information" />
+            <StatusBadge children="Actif" />
             <span className="text-[13px] text-[#5f6b76]">
               Carnet actif du 01/09/2026 au 30/09/2027
             </span>
@@ -323,9 +327,6 @@ export default function Book({
               Gérer le carnet
             </Button>
           )}
-          <Button variant="secondary" onClick={openInvite}>
-            Inviter un intervenant
-          </Button>
         </div>
       </Card>
       <nav
@@ -364,13 +365,15 @@ export default function Book({
               <Card className="p-6">
                 <div className="flex flex-wrap justify-between gap-2">
                   <h2 className="font-bold">Interlocuteurs</h2>
-                  <button
-                    type="button"
-                    className="text-[13px] font-bold text-[#5e8370]"
-                    onClick={openInvite}
-                  >
-                    + Inviter
-                  </button>
+                  {canInvite && (
+                    <button
+                      type="button"
+                      className="text-[13px] font-bold text-[#5e8370]"
+                      onClick={openInvite}
+                    >
+                      + Inviter un intervenant
+                    </button>
+                  )}
                 </div>
                 {peopleList}
               </Card>
@@ -396,12 +399,11 @@ export default function Book({
                     <TaskRow
                       title={reportTitle}
                       detail={
-                        submitted
-                          ? "Visa attendu : tuteur entreprise"
-                          : "À compléter · avant le 05/12"
+                        reportNote ??
+                        (submitted ? "Visa attendu : tuteur entreprise" : "À compléter · avant le 05/12")
                       }
                       status={submitted ? "En attente" : "Brouillon"}
-                      onClick={canOpenReport ? onReport : undefined}
+                      onClick={canOpenReport ? onReport : onTutorReport}
                     />
                     <TaskRow
                       title="Bilan d’alternance"
@@ -529,7 +531,7 @@ export default function Book({
               <TaskRow
                 title="Contrat d’alternance"
                 detail="Pièce du carnet · 2026/2027"
-                status="Information"
+                status="Disponible"
                 action="Consulter"
                 onClick={() => setDocument("contract")}
               />
@@ -537,7 +539,7 @@ export default function Book({
                 <TaskRow
                   title={reportTitle}
                   detail="Copie de la version transmise"
-                  status="Information"
+                  status="Disponible"
                   action="Consulter"
                   onClick={() => setDocument("report")}
                 />
