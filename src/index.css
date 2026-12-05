@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Lato:Black";
+  src: url("https://static.figma.com/font/Lato-Black_1") format("woff2");
+  font-style: normal;
+  font-weight: 900;
+}
+
+@font-face {
+  font-family: "Lato:Bold";
+  src: url("https://static.figma.com/font/Lato-Bold_1") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+}
+
+@font-face {
+  font-family: "Lato:Italic";
+  src: url("https://static.figma.com/font/Lato-Italic_1") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "Lato:Medium";
+  src: url("https://static.figma.com/font/Lato-Medium_1") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+}
+
+@font-face {
+  font-family: "Lato:Regular";
+  src: url("https://static.figma.com/font/Lato-Regular_1") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+}
+
+@theme {
+  --font-sans: "Lato:Regular", Lato, Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-width: 320px;
+    background: #f4f6f7;
+  }
+
+  h1,
+  h2,
+  h3,
+  strong,
+  b,
+  button,
+  .font-bold {
+    font-family: "Lato:Bold", Lato, Arial, sans-serif;
+  }
+
+  .font-black {
+    font-family: "Lato:Black", Lato, Arial, sans-serif;
+  }
+
+  button,
+  a,
+  label,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #5e8370;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-enter {
+  animation: page-enter 200ms cubic-bezier(0, 0, 0.58, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: none;
+  }
+}

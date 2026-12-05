@@ -1,0 +1,10 @@
+{
+  "description": "Permet aux utilisateurs de suivre les parcours définis, d’interagir avec les boutons de l’interface et de signaler en français les fonctions non prévues.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
