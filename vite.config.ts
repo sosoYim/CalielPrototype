@@ -42,6 +42,7 @@ react(),
       watch: {
         ignored: ['**/.figma/**'],
       },
+      allowedHosts: ['sb-5a421jow975o.vercel.run'],
     },
     preview: {
       host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
