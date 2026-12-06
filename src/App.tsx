@@ -49,11 +49,28 @@ import {
   icons,
   InlineError,
   outOfScope,
+  OutOfScopeToast,
   StatusBadge,
+  ThemeToggle,
   TaskRow,
   type Status,
 } from "./ui";
 import Forms, { formDetails, type FormDetail } from "./Forms";
+import Questionnaires, {
+  initialModels,
+  type QuestionnaireModel,
+  type QuestionnairePlan,
+} from "./Questionnaires";
+import {
+  initialTutorReview,
+  TutorHome,
+  TutorReport,
+  TutorReturn,
+  TutorReturned,
+  TutorVisa,
+  TutorVisaDone,
+  type TutorReview,
+} from "./Tutor";
 import Notifications, { type NotificationItem } from "./Notifications";
 
 type Page =
@@ -74,7 +91,14 @@ type Page =
   | "communication"
   | "inbox"
   | "publication"
-  | "carnet-manager";
+  | "carnet-manager"
+  | "tutor-home"
+  | "tutor-report"
+  | "tutor-visa"
+  | "tutor-visa-done"
+  | "tutor-return"
+  | "tutor-returned"
+  | "catalog";
 const roleToActor: Record<Role, ActorId> = {
   learner: "learner",
   tutor: "tutor",
@@ -84,7 +108,7 @@ const roleToActor: Record<Role, ActorId> = {
 };
 const startPage: Record<Role, Page> = {
   learner: "home",
-  tutor: "tutor-forms",
+  tutor: "tutor-home",
   school: "school-books",
   admin: "admin",
   hr: "inbox",
@@ -97,7 +121,8 @@ const navigation: Record<Role, { page: Page; label: string; icon: keyof typeof i
     { page: "communication", label: "Communication", icon: "message" },
   ],
   tutor: [
-    { page: "tutor-forms", label: "Formulaires à compléter", icon: "file" },
+    { page: "tutor-home", label: "Accueil", icon: "home" },
+    { page: "tutor-forms", label: "Formulaires", icon: "file" },
     { page: "book", label: "Carnet suivi", icon: "book" },
     { page: "communication", label: "Communication", icon: "message" },
   ],
@@ -105,8 +130,12 @@ const navigation: Record<Role, { page: Page; label: string; icon: keyof typeof i
     { page: "school-books", label: "Carnets suivis", icon: "book" },
     { page: "monitoring", label: "Suivi et pilotage", icon: "calendar" },
     { page: "communication", label: "Communication", icon: "message" },
+    { page: "catalog", label: "Administration", icon: "file" },
   ],
-  admin: [{ page: "admin", label: "Administration", icon: "home" }],
+  admin: [
+    { page: "admin", label: "Administration", icon: "home" },
+    { page: "catalog", label: "Questionnaires", icon: "file" },
+  ],
   hr: [{ page: "inbox", label: "Communication", icon: "message" }],
 };
 const canManageCarnet = (role: Role) => role === "learner" || role === "school" || role === "admin";
@@ -140,9 +169,15 @@ function Shell({
   const active =
     page === "form" || page === "review" || page === "success" || page === "detail"
       ? "forms"
+      : page === "carnet-manager"
+        ? role === "school"
+          ? "school-books"
+          : "book"
       : page === "evaluation"
         ? "tutor-forms"
-        : (page === "book" || page === "visit") && role === "school"
+        : page.startsWith("tutor-") && page !== "tutor-forms"
+          ? "tutor-home"
+          : (page === "book" || page === "visit") && role === "school"
           ? bookBack === "absences"
             ? "monitoring"
             : bookBack
@@ -163,7 +198,9 @@ function Shell({
       value={role}
       onChange={(event) => setRole(event.target.value as Role)}
     >
-      {(Object.keys(roles) as Role[]).map((key) => (
+      {(Object.keys(roles) as Role[])
+        .filter((key) => key !== "hr")
+        .map((key) => (
         <option key={key} value={key}>
           {roles[key].label}
         </option>
@@ -171,7 +208,7 @@ function Shell({
     </select>
   );
   return (
-    <div className="min-h-dvh bg-[#f4f6f7] text-[#1f2933] lg:pl-[248px]">
+    <div className="app-shell min-h-dvh bg-[#f4f6f7] text-[#1f2933] lg:pl-[248px]">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] flex-col border-r border-[#dde2e6] bg-white px-4 py-6 lg:flex">
         <button
           className="flex items-center gap-2.5 px-2 py-1 text-left"
@@ -263,21 +300,7 @@ function Shell({
         <span className="ml-auto hidden whitespace-nowrap text-[13px] text-[#5f6b76] lg:block">
           CFA Université Lyon · 2026/2027
         </span>
-        {canManageCarnet(role) && (
-          <button
-            type="button"
-            onClick={onOpenCarnetManager}
-            aria-current={page === "carnet-manager" ? "page" : undefined}
-            className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-[13px] font-bold transition-colors ${
-              page === "carnet-manager"
-                ? "border-[#5e8370] bg-[#eaf1ed] text-[#3f5a4c]"
-                : "border-[#dde2e6] bg-white text-[#1f2933] hover:bg-[#f4f6f7]"
-            }`}
-          >
-            <Icon name="book" size={16} />
-            <span className="hidden md:inline">Gestion du carnet</span>
-          </button>
-        )}
+        <ThemeToggle />
         <Notifications key={role} items={notifications} markRead={markNotificationsRead} />
         <button
           aria-label="Aide"
@@ -296,22 +319,22 @@ function Shell({
             key={item.page}
             onClick={() => go(item.page)}
             aria-current={active === item.page ? "page" : undefined}
-            aria-label={item.label}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-md px-2 py-2 text-[13px] ${
+            className={`flex min-w-[72px] flex-1 flex-col items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-center text-[11px] leading-tight sm:flex-row sm:gap-2 sm:px-2 sm:py-2 sm:text-[13px] ${
               active === item.page ? "bg-[#eaf1ed] font-bold text-[#3f5a4c]" : ""
             }`}
           >
             <Icon name={item.icon} size={item.icon === "calendar" ? 18 : 20} />
-            <span className="hidden sm:inline">{item.label}</span>
+            <span>{item.label}</span>
           </button>
         ))}
       </nav>
       <main
         key={`${role}:${page}`}
-        className="page-enter mx-auto max-w-[1192px] p-5 md:p-8 lg:px-10"
+        className="page-enter mx-auto w-full max-w-[1680px] p-4 sm:p-5 md:p-8 lg:px-10 2xl:px-14"
       >
         {children}
       </main>
+      <OutOfScopeToast />
     </div>
   );
 }
@@ -325,8 +348,12 @@ function Home({
   formDetail,
   evaluation,
   draft,
+  review,
+  upcoming,
 }: {
   go: (page: Page) => void;
+  review: TutorReview;
+  upcoming: [string, string, string, string][];
   openDocuments: () => void;
   openPublication: (id: number) => void;
   publications: Publication[];
@@ -336,6 +363,7 @@ function Home({
   draft: ReportDraft;
 }) {
   const tasks = publications.filter((item) => !publicationComplete(item, "learner"));
+  const returned = !submitted && review.status === "returned";
   const taskCount = tasks.length + (submitted ? 1 : 2);
   const progress = blocks
     .map((_, index) => blockProgress(index, evaluation))
@@ -354,18 +382,24 @@ function Home({
           en attente d’un autre acteur
         </p>
       </div>
-      <div className="grid items-start gap-6 xl:grid-cols-[1fr_352px]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-6">
           {!submitted && (
             <Card className="border-[#5e8370] bg-[#eaf1ed] p-6">
               <p className="text-[12px] font-bold tracking-[.06em] text-[#3f5a4c]">
-                REPRENDRE OÙ VOUS EN ÉTIEZ
+                {returned ? "RENVOYÉ PAR VOTRE TUTEUR" : "REPRENDRE OÙ VOUS EN ÉTIEZ"}
               </p>
+              {returned && (
+                <p className="mt-2 rounded-lg bg-white px-4 py-3 text-[14px]">
+                  <b>M. Messai</b> · section {review.returnSection + 1} à compléter : «{" "}
+                  {review.returnComment} »
+                </p>
+              )}
               <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-center">
                 <div className="flex-1">
                   <h2 className="text-[20px] font-bold">Rapport périodique d’activité n°2</h2>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <StatusBadge children="Brouillon" />
+                    <StatusBadge children={returned ? "À compléter" : "Brouillon"} />
                     <span className="text-[14px] text-[#5f6b76]">
                       {draft.saved ? `Enregistré à ${draft.saved}` : "Enregistré le 28/11 à 18:42"}{" "}
                       · Section {draft.section + 1} sur 4
@@ -378,7 +412,9 @@ function Home({
                     />
                   </div>
                 </div>
-                <Button onClick={() => go("form")}>Reprendre le formulaire</Button>
+                <Button onClick={() => go("form")}>
+                  {returned ? "Corriger le rapport" : "Reprendre le formulaire"}
+                </Button>
               </div>
             </Card>
           )}
@@ -400,9 +436,13 @@ function Home({
             {!submitted && (
               <TaskRow
                 title="Rapport périodique d’activité n°2"
-                detail="Carnet M2 CIM 2026/2027 · Échéance 05/12/2026 (dans 3 jours)"
-                status="Brouillon"
-                action="Compléter"
+                detail={
+                  returned
+                    ? `Renvoyé par M. Messai · section ${review.returnSection + 1} à compléter`
+                    : "Carnet M2 CIM 2026/2027 · Échéance 05/12/2026 (dans 3 jours)"
+                }
+                status={returned ? "À compléter" : "Brouillon"}
+                action={returned ? "Corriger" : "Compléter"}
                 onClick={() => go("form")}
               />
             )}
@@ -419,7 +459,11 @@ function Home({
             {submitted && (
               <TaskRow
                 title={reportTitle}
-                detail="Visa attendu de M. Messai (tuteur entreprise)"
+                detail={
+                  review.status === "visa"
+                    ? `Visé par M. Messai à ${review.visaTime} · visa attendu de S. Nardone (école)`
+                    : "Visa attendu de M. Messai (tuteur entreprise)"
+                }
                 status="En attente"
                 clock
                 onClick={() => go("success")}
@@ -442,15 +486,18 @@ function Home({
                 <Icon name="calendar" size={18} />
               </span>
             </div>
-            {[
-              ["05", "Rapport périodique n°2", "Vous · à compléter"],
-              ["12", "Visite en entreprise n°2", "École et tuteur"],
-              ["19", "Évaluation de mi-parcours", "Tuteur · à renseigner"],
-            ].map(([date, title, sub]) => (
-              <div key={date} className="flex items-center gap-3 py-1.5">
+            {(
+              [
+                ["05", "DÉC", "Rapport périodique n°2", "Vous · à compléter"],
+                ["12", "DÉC", "Visite en entreprise n°2", "École et tuteur"],
+                ["19", "DÉC", "Évaluation de mi-parcours", "Tuteur · à renseigner"],
+                ...upcoming,
+              ] as [string, string, string, string][]
+            ).map(([date, month, title, sub]) => (
+              <div key={title + date} className="flex items-center gap-3 py-1.5">
                 <span className="flex size-12 flex-col items-center justify-center rounded-md bg-[#eaf1ed] font-bold text-[#3f5a4c]">
                   {date}
-                  <small className="text-[9px]">DÉC</small>
+                  <small className="text-[9px]">{month}</small>
                 </span>
                 <span>
                   <b className="block text-[14px]">{title}</b>
@@ -544,10 +591,12 @@ function FormPage({
   go,
   draft,
   update,
+  review,
 }: {
   go: (page: Page) => void;
   draft: ReportDraft;
   update: (next: Partial<ReportDraft>) => void;
+  review: TutorReview;
 }) {
   const { checks, level, section, answers, attachment, saved } = draft;
   const text = answers[section];
@@ -596,6 +645,19 @@ function FormPage({
           Brouillon enregistré à {saved || "14:32"}
         </span>
       </div>
+      {review.status === "returned" && (
+        <div className="rounded-lg border border-[#f0c36d] bg-[#fdf0d5] px-5 py-4 text-[14px] text-[#5c3a00]">
+          <b className="block">
+            Renvoyé par M. Messai (tuteur) · section {review.returnSection + 1} «{" "}
+            {reportSections[review.returnSection]} » à compléter
+          </b>
+          <p className="mt-1">« {review.returnComment} »</p>
+          <p className="mt-1 text-[13px]">
+            Corrigez puis transmettez à nouveau : le rapport reviendra dans l’« À faire » de votre
+            tuteur.
+          </p>
+        </div>
+      )}
       <div className="grid items-start gap-6 xl:grid-cols-[240px_1fr_280px]">
         <Card className="p-4">
           <p className="mb-2 text-[11px] font-bold text-[#5f6b76]">SECTIONS</p>
@@ -1011,6 +1073,9 @@ export default function App() {
   const [publicationBack, setPublicationBack] = useState<Page>("communication");
   const [draft, setDraft] = useState(initialDraft);
   const [submitted, setSubmitted] = useState("");
+  const [review, setReview] = useState<TutorReview>(initialTutorReview);
+  const [models, setModels] = useState<QuestionnaireModel[]>(initialModels);
+  const [plans, setPlans] = useState<QuestionnairePlan[]>([]);
   const [detail, setDetail] = useState<FormDetail>("past");
   const [detailBack, setDetailBack] = useState<Page>("forms");
   const [carnetItems, setCarnetItems] = useState<CarnetItem[]>(initialCarnetItems);
@@ -1195,13 +1260,49 @@ export default function App() {
       open: () => (role === "tutor" ? go("evaluation") : openBook(manon, "Compétences", "home")),
     });
   }
-  if (role === "tutor" && submitted) {
+  if (role === "tutor" && submitted && review.status === "pending") {
     notifications.push({
       id: "report:received",
       category: "report",
-      title: "Rapport transmis par Manon Clair",
-      description: `${reportTitle} · Copie disponible dans le carnet`,
-      open: () => openBook(manon, "Documents", "tutor-forms"),
+      title: "Rapport n°2 de Manon à viser",
+      description: `Transmis le 02/12 à ${submitted} · ouvrir le rapport`,
+      open: () => navigate("tutor-report"),
+    });
+  }
+  if (role === "learner" && review.status === "visa" && submitted) {
+    notifications.push({
+      id: "report:visa",
+      category: "report",
+      title: "Rapport visé par votre tuteur",
+      description: `${reportTitle} · visé par M. Messai à ${review.visaTime}`,
+      open: () => navigate("success"),
+    });
+  }
+  if (role === "learner" && review.status === "returned") {
+    notifications.push({
+      id: "report:returned",
+      category: "report",
+      title: "Rapport renvoyé par votre tuteur",
+      description: `Section ${review.returnSection + 1} à compléter · « ${review.returnComment} »`,
+      open: () => navigate("form"),
+    });
+  }
+  if (role === "school" && review.status === "returned" && review.notifySchool) {
+    notifications.push({
+      id: "report:returned-school",
+      category: "report",
+      title: "Rapport de Manon renvoyé par le tuteur",
+      description: `Section ${review.returnSection + 1} à compléter · ${reportTitle}`,
+      open: () => openBook(manon, "Formulaires et bilans", "school-books"),
+    });
+  }
+  if (role === "school" && review.status === "visa") {
+    notifications.push({
+      id: "report:visa-school",
+      category: "report",
+      title: "Rapport de Manon à viser",
+      description: `Visé par M. Messai à ${review.visaTime} · votre visa est attendu`,
+      open: () => openBook(manon, "Formulaires et bilans", "school-books"),
     });
   }
   if (role === "school") {
@@ -1254,6 +1355,29 @@ export default function App() {
       <RecipientRows items={recipientTasks} role={role} open={openPublication} />
     </Card>
   );
+  const monthLabels = ["JAN", "FÉV", "MAR", "AVR", "MAI", "JUIN", "JUIL", "AOÛT", "SEPT", "OCT", "NOV", "DÉC"];
+  const upcomingFor = (audience: "learner" | "tutor") =>
+    plans
+      .filter((plan) => plan.promotion === defaultPromotion && plan.audience.includes(audience))
+      .map((plan): [string, string, string, string] => {
+        const [, month, day] = plan.deadline.split("-");
+        return [
+          day,
+          monthLabels[Number(month) - 1],
+          plan.title,
+          `${audience === "learner" ? "Vous" : "Manon Clair"} · ouvre le ${dateLabel(plan.opening).slice(0, 5)}`,
+        ];
+      });
+  const reportSectionTexts = reportSections.map((title, index) => ({
+    title,
+    text: reviewText(draft, index),
+  }));
+  const reportNote =
+    review.status === "returned"
+      ? `Renvoyé par le tuteur · section ${review.returnSection + 1} à compléter`
+      : submitted && review.status === "visa"
+        ? `Visé par le tuteur à ${review.visaTime} · visa école attendu`
+        : undefined;
   const reportSnapshot = reportSections
     .map((title, index) => `${title}\n${reviewText(draft, index)}`)
     .join("\n\n");
@@ -1270,6 +1394,8 @@ export default function App() {
           submitted={!!submitted}
           formDetail={showDetail}
           evaluation={evaluation}
+          review={review}
+          upcoming={upcomingFor("learner")}
         />
       );
       break;
@@ -1277,6 +1403,8 @@ export default function App() {
       content = (
         <Forms
           submitted={!!submitted}
+          reportNote={reportNote}
+          returned={review.status === "returned"}
           items={recipientItems}
           report={() => go("form")}
           detail={showDetail}
@@ -1285,7 +1413,7 @@ export default function App() {
       );
       break;
     case "form":
-      content = <FormPage go={go} draft={draft} update={updateDraft} />;
+      content = <FormPage go={go} draft={draft} update={updateDraft} review={review} />;
       break;
     case "review":
       content = (
@@ -1302,6 +1430,7 @@ export default function App() {
           }}
           submit={() => {
             setSubmitted(currentTime());
+            setReview((current) => ({ ...current, status: "pending" }));
             recordNotificationUpdate("report:sent", "report:received");
             go("success");
           }}
@@ -1364,7 +1493,7 @@ export default function App() {
                 : bookBack === "school-books"
                   ? "Carnets suivis"
                   : bookBack === "tutor-forms"
-                    ? "Formulaires à compléter"
+                    ? "Formulaires"
                     : "Accueil"
           }
           onVisit={() => navigate("visit")}
@@ -1372,6 +1501,8 @@ export default function App() {
           onFormDetail={showDetail}
           submitted={!!submitted}
           reportSnapshot={reportSnapshot}
+          reportNote={reportNote}
+          onTutorReport={role === "tutor" ? () => navigate("tutor-report") : undefined}
           photos={initialProfilePhotos}
           learnerValidationStatus={statusForActor("learner")}
           onOpenCarnetManager={openCarnetManager}
@@ -1395,6 +1526,15 @@ export default function App() {
           initialItemId={carnetTarget.itemId}
           initialEditMode={carnetTarget.edit}
           onBack={() => navigate(carnetBack)}
+          backLabel={
+            carnetBack === "book"
+              ? role === "learner"
+                ? "Mon carnet"
+                : `Carnet de ${learner.name}`
+              : carnetBack === "home"
+                ? "Accueil"
+                : "Retour"
+          }
         />
       );
       break;
@@ -1452,6 +1592,25 @@ export default function App() {
       content = (
         <div className="space-y-5">
           <TutorForms
+            report={
+              submitted || review.status === "returned" ? (
+                <TaskRow
+                  title={`${reportTitle} · Période 2`}
+                  detail={
+                    review.status === "pending"
+                      ? `Transmis le 02/12 à ${submitted} · visa demandé avant le 12/12/2026`
+                      : review.status === "visa"
+                        ? `Visé par vous à ${review.visaTime} · visa école attendu`
+                        : `Renvoyé à Manon à ${review.returnTime} · correction attendue`
+                  }
+                  status={
+                    review.status === "pending" ? "À viser" : review.status === "visa" ? "Visé" : "En attente"
+                  }
+                  action={review.status === "pending" ? "Lire et viser" : "Consulter"}
+                  onClick={() => navigate("tutor-report")}
+                />
+              ) : undefined
+            }
             evaluation={evaluation}
             open={() => go("evaluation")}
             book={() => go("book")}
@@ -1473,9 +1632,113 @@ export default function App() {
         />
       );
       break;
+    case "tutor-home":
+      content = (
+        <TutorHome
+          submitted={submitted}
+          review={review}
+          evaluationDone={!!evaluation}
+          openReport={() => navigate("tutor-report")}
+          openEvaluation={() => go("evaluation")}
+          openBook={() => openBook(learners[0], "Synthèse", "tutor-home")}
+          extra={taskCard}
+          upcoming={upcomingFor("tutor")}
+        />
+      );
+      break;
+    case "tutor-report":
+      content = (
+        <TutorReport
+          sections={reportSectionTexts}
+          learnerLevel={draft.level}
+          submitted={submitted}
+          review={review}
+          update={(next) => setReview((current) => ({ ...current, ...next }))}
+          toVisa={() => navigate("tutor-visa")}
+          toReturn={() => navigate("tutor-return")}
+          home={() => navigate("tutor-home")}
+        />
+      );
+      break;
+    case "tutor-visa":
+      content = (
+        <TutorVisa
+          review={review}
+          back={() => navigate("tutor-report")}
+          home={() => navigate("tutor-home")}
+          confirm={() => {
+            setReview((current) => ({ ...current, status: "visa", visaTime: currentTime() }));
+            recordNotificationUpdate("report:visa", "report:visa-school");
+            navigate("tutor-visa-done");
+          }}
+        />
+      );
+      break;
+    case "tutor-visa-done":
+      content = (
+        <TutorVisaDone
+          review={review}
+          submitted={submitted}
+          home={() => navigate("tutor-home")}
+          forms={() => navigate("tutor-forms")}
+        />
+      );
+      break;
+    case "tutor-return":
+      content = (
+        <TutorReturn
+          sections={reportSections}
+          review={review}
+          cancel={() => navigate("tutor-report")}
+          home={() => navigate("tutor-home")}
+          send={(next) => {
+            setReview((current) => ({
+              ...current,
+              ...next,
+              status: "returned",
+              returnTime: currentTime(),
+            }));
+            setSubmitted("");
+            updateDraft({ section: next.returnSection });
+            recordNotificationUpdate("report:returned", "report:returned-school");
+            navigate("tutor-returned");
+          }}
+        />
+      );
+      break;
+    case "tutor-returned":
+      content = (
+        <TutorReturned
+          review={review}
+          sectionTitle={reportSections[review.returnSection]}
+          home={() => navigate("tutor-home")}
+        />
+      );
+      break;
+    case "catalog":
+      content = (
+        <Questionnaires
+          models={models}
+          plans={plans}
+          saveModel={(model) =>
+            setModels((items) =>
+              items.some((item) => item.id === model.id)
+                ? items.map((item) => (item.id === model.id ? model : item))
+                : [model, ...items],
+            )
+          }
+          addPlan={(plan) => {
+            setPlans((items) => [...items, plan]);
+            recordNotificationUpdate(`plan:${plan.id}`);
+          }}
+          viewAsLearner={() => switchRole("learner")}
+        />
+      );
+      break;
     case "admin":
       content = (
         <Admin
+          onPlan={() => navigate("catalog")}
           items={setups}
           save={(entry) => {
             const id = entry.id || Math.max(...setups.map((item) => item.id)) + 1;

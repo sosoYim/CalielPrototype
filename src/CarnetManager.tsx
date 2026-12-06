@@ -270,6 +270,7 @@ export default function CarnetManager({
   initialItemId,
   initialEditMode = false,
   onBack,
+  backLabel = "Retour",
 }: {
   items: CarnetItem[];
   onSaveItems: (next: CarnetItem[], reason: string) => void;
@@ -280,6 +281,7 @@ export default function CarnetManager({
   initialItemId?: string;
   initialEditMode?: boolean;
   onBack: () => void;
+  backLabel?: string;
 }) {
   const [editMode, setEditMode] = useState(initialEditMode);
   const [draft, setDraft] = useState<CarnetItem[]>(items);
@@ -455,7 +457,7 @@ export default function CarnetManager({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px]">
           <button type="button" onClick={onBack} className="font-bold text-[#5e8370]">
-            ‹ Retour
+            ‹ {backLabel}
           </button>
           <span className="mx-3 text-[#5f6b76]">/</span>
           <span className="text-[#5f6b76]">Gestion du carnet</span>

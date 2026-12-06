@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { normalize, reportTitle, type Publication } from "./caliel";
-import { Card, field, Heading, Icon, outOfScope, StatusBadge, TaskRow, type Status } from "./ui";
+import { Card, Heading, Icon, outOfScope, StatusBadge, TaskRow, type Status } from "./ui";
 
 export type FormDetail = "past" | "balance";
 export const formDetails = {
@@ -36,12 +36,16 @@ type Entry = {
 
 export default function Forms({
   submitted,
+  reportNote,
+  returned = false,
   items,
   report,
   detail,
   publication,
 }: {
   submitted: boolean;
+  reportNote?: string;
+  returned?: boolean;
   items: Publication[];
   report: () => void;
   detail: (value: FormDetail) => void;
@@ -56,13 +60,13 @@ export default function Forms({
     {
       id: "report",
       title: reportTitle,
-      detail: "M2 CIM 2026/2027 · Période 2 · novembre · Échéance 05/12/2026",
+      detail: reportNote ?? "M2 CIM 2026/2027 · Période 2 · novembre · Échéance 05/12/2026",
       type: "Rapport",
       period: "Période 2",
       due: "2026-12-05",
       group: submitted ? "Enregistrés / en attente" : "À compléter",
-      status: submitted ? "En attente" : "Brouillon",
-      action: submitted ? "Consulter" : "Reprendre",
+      status: submitted ? "En attente" : returned ? "À compléter" : "Brouillon",
+      action: submitted ? "Consulter" : returned ? "Corriger" : "Reprendre",
       open: report,
     },
     {
@@ -166,7 +170,7 @@ export default function Forms({
         </label>
         <select
           aria-label="Type"
-          className={`${field} w-auto`}
+          className="min-h-10 rounded-md border border-[#dde2e6] bg-white px-3 py-2 text-[14px]"
           value={type}
           onChange={(event) => setType(event.target.value)}
         >
@@ -177,7 +181,7 @@ export default function Forms({
         </select>
         <select
           aria-label="Période"
-          className={`${field} w-auto`}
+          className="min-h-10 rounded-md border border-[#dde2e6] bg-white px-3 py-2 text-[14px]"
           value={period}
           onChange={(event) => setPeriod(event.target.value)}
         >
@@ -187,7 +191,7 @@ export default function Forms({
         </select>
         <select
           aria-label="Échéance"
-          className={`${field} w-auto`}
+          className="min-h-10 rounded-md border border-[#dde2e6] bg-white px-3 py-2 text-[14px]"
           value={due}
           onChange={(event) => setDue(event.target.value)}
         >
